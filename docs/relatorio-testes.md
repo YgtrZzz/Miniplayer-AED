@@ -10,20 +10,21 @@
 | T05 | M01 | `musica_destruir` | ponteiro `NULL` | sem erro / sem acesso inválido | igual | ok |
 
 ## Casos-limite
-- **Estrutura vazia:** testada em M02, M03, M04, M05 e M06 (`lse_tamanho == 0`, `lse_primeiro == NULL`, `lse_percorrer` com 0 visitas, `lse_buscar`/`lse_remover`/`lse_remover_inicio` retornando `NULL`, `lse_inserir_fim` e `lse_inserir_ordenado` inserindo o primeiro nó corretamente, e na pilha `pilha_topo`/`pilha_desempilhar` retornando `NULL` e `pilha_destruir` em pilha vazia).
-- **Estrutura com um elemento:** testada em M03, M04, M05 e M06 (inserção no início, no fim e ordenada antes/depois do único elemento, percurso com 1 visita, remoção por chave, `lse_remover_inicio` e `pilha_desempilhar` devolvendo a estrutura ao estado vazio, seguida de reinserção/reempilhamento).
+- **Estrutura vazia:** testada em M02, M03, M04, M05, M06 e M08 (`lse_tamanho == 0`, `lse_primeiro == NULL`, `lse_percorrer` com 0 visitas, `lse_buscar`/`lse_remover`/`lse_remover_inicio` retornando `NULL`, `lse_inserir_fim` e `lse_inserir_ordenado` inserindo o primeiro nó atualizando `inicio` e `fim`, na pilha `pilha_topo`/`pilha_desempilhar` retornando `NULL`, e na fila `fila_frente`/`fila_desenfileirar` retornando `NULL` e `fila_destruir` em fila vazia).
+- **Estrutura com um elemento:** testada em M03, M04, M05, M06 e M08 (inserção no início, no fim e ordenada mantendo `inicio == fim`, percurso com 1 visita, remoção por chave, `lse_remover_inicio`, `pilha_desempilhar` e `fila_desenfileirar` devolvendo a estrutura ao estado vazio com `inicio == NULL` e `fim == NULL`, seguida de reinserção).
 - **Chave inexistente:** testada em M04 (`lse_buscar` e `lse_remover` retornam `NULL` e preservam o tamanho e o encadeamento da lista).
-- **Falha de alocação (estratégia de simulação):** o código verifica o retorno `NULL` de `malloc` (ou retorno `0` de `pilha_empilhar`) em `musica_criar`, `lse_criar`, `lse_inserir_inicio`, `lse_inserir_fim`, `lse_inserir_ordenado`, `pilha_criar`, `player_criar` (liberando `p` e `historico` em falha parcial) e nas navegações `player_reproduzir`/`player_anterior`/`player_avancar` (onde só efetivamos a troca depois que `pilha_empilhar` retorna `1`, deixando o estado intacto em erro). A falha não foi forçada em execução; para simulá-la em um teste controlado, pode-se substituir temporariamente `malloc` por uma função ou macro auxiliar de teste que devolva `NULL` propositalmente.
+- **Falha de alocação (estratégia de simulação):** o código verifica o retorno `NULL` de `malloc` (ou retorno `0` de `pilha_empilhar`) em `musica_criar`, `lse_criar`, `lse_inserir_inicio`, `lse_inserir_fim`, `lse_inserir_ordenado`, `pilha_criar`, `fila_criar` (liberando `fila` se `lse_criar()` falhar), `player_criar` (liberando `p` e `historico` em falha parcial) e nas navegações `player_reproduzir`/`player_anterior`/`player_avancar` (onde só efetivamos a troca depois que `pilha_empilhar` retorna `1`, deixando o estado intacto em erro). A falha não foi forçada em execução; para simulá-la em um teste controlado, pode-se substituir temporariamente `malloc` por uma função ou macro auxiliar de teste que devolva `NULL` propositalmente.
 
 ## Memória
 - **Ambiente e compilação:** Windows com GCC (MSYS2 UCRT64), compilando todos os módulos e testes com `-std=c11 -Wall -Wextra -Wpedantic -g -Iinclude` sem nenhum aviso (*warning*).
 - **Revisão de alocação e liberação:**
   - `musica_criar` aloca 1 `t_musica`; `musica_destruir` libera com `free(carga)`.
-  - `lse_criar` aloca 1 `t_lse`; `lse_inserir_inicio`, `lse_inserir_fim` e `lse_inserir_ordenado` alocam 1 `t_elem` por inserção.
-  - `lse_remover` e `lse_remover_inicio` liberam apenas o `t_elem` removido e devolvem a carga.
+  - `lse_criar` aloca 1 `t_lse` (com `inicio`, `fim` e `tamanho`); `lse_inserir_inicio`, `lse_inserir_fim` e `lse_inserir_ordenado` alocam 1 `t_elem` por inserção.
+  - `lse_remover` e `lse_remover_inicio` liberam apenas o `t_elem` removido (atualizando `fim` quando necessário) e devolvem a carga.
   - `lse_destruir` salva `atual->prox` antes de chamar `destruir_carga(atual->carga)` (quando não nulo) e `free(atual)`, encerrando com `free(lista)`.
   - `pilha_criar` aloca 1 `t_pilha` e 1 `t_lse` (liberando `t_pilha` se `lse_criar()` falhar); `pilha_destruir` chama `lse_destruir` repassando o callback opcional e libera `t_pilha`.
   - `player_criar` aloca `t_player` e 2 `t_pilha` (liberando alocações parciais em erro); `player_destruir` chama `pilha_destruir(..., NULL)` nas duas pilhas e libera `t_player`, nunca liberando músicas.
+  - `fila_criar` aloca 1 `t_fila` e 1 `t_lse` (liberando `t_fila` se `lse_criar()` falhar); `fila_destruir` chama `lse_destruir` repassando o callback opcional e libera `t_fila`.
 - **Nota sobre ferramentas:** o Valgrind não está disponível nativamente no Windows; caso o projeto seja executado em Linux/WSL antes da entrega final, será rodado `valgrind --leak-check=full` sobre os binários de `build/`.
 
 ## M02 — Resultados (`lse` — contrato de lista vazia)
@@ -96,3 +97,16 @@ Comandos executados (Windows/MSYS2): `mingw32-make -n test_missoes` (confirmando
 | T50 | M01–M06 | regressão | `test_musica`, `test_lse`, `test_pilha`, `test_m02` a `test_m06` | todos passam sem avisos | igual | ok |
 
 Comandos executados (Windows/MSYS2): `mingw32-make -n test_missoes` (confirmando descoberta automática de `test_m02` a `test_m07`) e compilação/execução com `gcc -std=c11 -Wall -Wextra -Wpedantic -g -Iinclude` de `test_m07`, `test_player` e toda a regressão M01–M06 sem avisos.
+
+## M08 — Resultados (`fila` e otimização da `lse`)
+| ID | Missão | Função/contrato | Cenário | Esperado | Obtido | Status |
+|---|---|---|---|---|---|---|
+| T51 | M08 | `test_m08` (antes da implementação) | stubs de `src/fila.c` | falha na asserção `f&&g` (linha 21) | `Assertion failed: f&&g` | ok |
+| T52 | M08 | `test_m08` e `test_fila` (Etapa A, antes da otimização) | fila pronta sobre LSE ainda O(n) | `M08: testes aprovados` e `test_fila: OK` | igual | ok |
+| T53 | M08 | `fifo` (`test_m08.c`, após otimização) | duas filas independentes, vazia, frente 2x, enfileirar/desenfileirar FIFO, esvaziar/reusar e entradas `NULL` | ordem FIFO correta, frente não destrutiva e `NULL` seguro | igual | ok |
+| T54 | M08 | `propriedade` (`test_m08.c`, após otimização) | 2 cargas no heap; desenfileirar 1 sem liberar e destruir restante com callback | carga desenfileirada liberada pelo chamador; callback chamado 1 vez | igual | ok |
+| T55 | M08 | `lista_mista` (`test_m08.c`, após otimização) | operações mistas (`inserir_inicio`, `inserir_fim`, `remover` do último/único, `inserir_ordenado` no fim com empate, `remover_inicio` até zerar e reinserir) | `inicio`, `fim` e `tamanho` íntegros em todas as transições | `M08: testes aprovados` | ok |
+| T56 | M08 | `tests/test_fila.c` (kit inicial) | criação, FIFO e destruição | `test_fila: OK` | igual | ok |
+| T57 | M01–M07 | regressão | `test_musica`, `test_lse`, `test_pilha`, `test_player`, `test_m02` a `test_m07` | todos passam sem avisos após alteração de `src/lse.c` | igual | ok |
+
+Comandos executados (Windows/MSYS2): `mingw32-make -n test_missoes` (confirmando descoberta automática de `test_m02` a `test_m08`) e compilação/execução com `gcc -std=c11 -Wall -Wextra -Wpedantic -g -Iinclude` de `test_m08`, `test_fila` e toda a regressão M01–M07 sem avisos.

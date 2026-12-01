@@ -230,3 +230,51 @@ A carga `NULL` é permitida pela decisão da M03, mas `lse_buscar`, `lse_remover
 - **Complexidade:** O(h + k), onde `h` é o tamanho do histórico e `k` o tamanho do avanço.
 - **Invariantes preservadas:** sem vazamento das pilhas/controlador e sem liberar músicas emprestadas.
 - **Testes associados:** `missoes/M07/test_m07.c`, `tests/test_player.c`.
+
+## M08 — Contratos implementados (`fila` + otimização da `lse`)
+Os contratos públicos de `include/lse.h` permanecem inalterados; internamente `struct lse` ganhou `t_elem *fim` (invariantes: vazia ⇔ `inicio == NULL && fim == NULL && tamanho == 0`; um nó ⇔ `inicio == fim`; não vazia ⇒ `fim->prox == NULL`), reduzindo `lse_inserir_fim` de O(n) para O(1).
+
+### `t_fila *fila_criar(void)`
+- **Pré-condições:** nenhuma.
+- **Pós-condições:** aloca `t_fila` e sua `t_lse` interna vazia (`lse_criar`). Em falha parcial (se `lse_criar` retornar `NULL`), libera `t_fila` antes de retornar `NULL`.
+- **Retorno:** ponteiro para `t_fila` em sucesso; `NULL` se faltar memória.
+- **Memória:** alocada por `fila_criar`; liberar com `fila_destruir`.
+- **Complexidade:** O(1).
+- **Invariantes preservadas:** `fila->lista != NULL` (LSE vazia válida).
+- **Testes associados:** `missoes/M08/test_m08.c`, `tests/test_fila.c`.
+
+### `int fila_enfileirar(t_fila *fila, void *carga)`
+- **Pré-condições:** `fila != NULL`; usar `carga != NULL` na M08 (mantém a mesma política da LSE para `NULL`, sem validação extra).
+- **Pós-condições:** delega para `lse_inserir_fim(fila->lista, carga)` sem copiar a carga. Em erro, mantém a fila intacta.
+- **Retorno:** `1` em sucesso; `0` se `fila == NULL` ou falta de memória.
+- **Memória:** a LSE interna aloca apenas o nó; a carga continua com quem chamou.
+- **Complexidade:** O(n) antes da otimização; **O(1)** após `t_elem *fim` na LSE.
+- **Invariantes preservadas:** ordem FIFO mantida; invariantes `inicio`, `fim` e `tamanho` preservados.
+- **Testes associados:** `missoes/M08/test_m08.c` (`fifo`, `propriedade`), `tests/test_fila.c`.
+
+### `void *fila_desenfileirar(t_fila *fila)`
+- **Pré-condições:** nenhuma (`fila` pode ser `NULL`).
+- **Pós-condições:** delega para `lse_remover_inicio(fila->lista)`, removendo a frente e devolvendo a carga sem liberá-la.
+- **Retorno:** carga da frente; `NULL` se `fila == NULL` ou fila vazia.
+- **Memória:** libera apenas o nó interno; a carga volta para quem chamou.
+- **Complexidade:** O(1).
+- **Invariantes preservadas:** ordem FIFO mantida; ao esvaziar, `inicio` e `fim` voltam a `NULL`.
+- **Testes associados:** `missoes/M08/test_m08.c` (`fifo`, `propriedade`), `tests/test_fila.c`.
+
+### `void *fila_frente(const t_fila *fila)`
+- **Pré-condições:** nenhuma (`fila` pode ser `NULL`).
+- **Pós-condições:** delega para `lse_primeiro(fila->lista)` sem remover nem alterar a fila.
+- **Retorno:** carga da frente; `NULL` se `fila == NULL` ou vazia.
+- **Memória:** só leitura.
+- **Complexidade:** O(1).
+- **Invariantes preservadas:** todas.
+- **Testes associados:** `missoes/M08/test_m08.c` (`fifo`).
+
+### `void fila_destruir(t_fila *fila, void (*destruir_carga)(void *))`
+- **Pré-condições:** `fila` é `NULL` ou veio de `fila_criar`. Passar `destruir_carga != NULL` apenas se a fila tiver posse exclusiva das cargas restantes.
+- **Pós-condições:** delega para `lse_destruir(fila->lista, destruir_carga)` e libera `t_fila`. Se `fila == NULL`, não faz nada.
+- **Retorno:** nenhum (`void`).
+- **Memória:** libera todos os nós internos e `t_fila`; cargas só são liberadas se `destruir_carga != NULL`.
+- **Complexidade:** O(n) (sem contar o callback).
+- **Invariantes preservadas:** sem vazamento de nós nem de `t_fila`.
+- **Testes associados:** `missoes/M08/test_m08.c` (`fifo`, `propriedade`), `tests/test_fila.c`.

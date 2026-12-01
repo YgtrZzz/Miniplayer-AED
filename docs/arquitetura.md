@@ -15,7 +15,7 @@ MiniPlayer → (LSE, Pilha, Fila) → LSE → t_elem interno.
 - **Por que `void *`?** Permite que a mesma LSE armazene qualquer tipo de dado (`int`, `t_musica`, etc.) sem duplicar código e sem acoplar `lse.c` ao módulo `musica`. Operações que precisam inspecionar ou liberar a carga recebem funções callback (`t_comparador`, `t_lse_visitar`, `destruir_carga`).
 - **Quem é dono das cargas?** Quem alocou a carga (por exemplo, a biblioteca do MiniPlayer é dona das `t_musica`). A LSE é dona apenas dos nós (`t_elem`); ela só libera as cargas se `lse_destruir` receber um callback destruidor não nulo.
 - **Como tratar referências compartilhadas?** Como a biblioteca possui as músicas e estruturas futuras (fila e histórico) apenas guardam ponteiros para elas, ao remover ou liberar uma música da biblioteca será necessário remover antes suas referências na fila e no histórico, e destruir fila/histórico passando `NULL` no callback de destruição para evitar *double free* ou ponteiros inválidos.
-- **Quando adicionar ponteiro `fim`?** Somente na M08 (otimização opcional para a fila), quando `lse_inserir_fim` precisar de custo O(1). Até a M07, `struct lse` mantém apenas `inicio` e `tamanho`.
+- **Quando adicionar ponteiro `fim`?** Adicionado na M08 dentro de `struct lse` (privado em `src/lse.c`), tornando `lse_inserir_fim` e `fila_enfileirar` O(1) sem alterar a API pública da LSE.
 
 ## M01 — Módulo `musica` e memória dinâmica
 - `t_musica` representa o registro de domínio com `id`, `titulo[80]`, `artista[80]` e `duracao`.
@@ -151,3 +151,37 @@ Exemplo de estado (pilhas da base para o topo):
   - *Por que selecionar outra música pode custar O(k)?* Porque ao tocar uma música diferente precisamos limpar todos os `k` elementos da pilha `avanco` um por um com `pilha_desempilhar`.
   - *Como impedir referências pendentes se a biblioteca excluir uma música?* Antes de liberar uma música na biblioteca, será preciso remover todas as referências a ela em `atual`, `historico` e `avanco` (ou limpar essas referências antes da exclusão, o que ficará para missões futuras).
   - *A mesma música pode aparecer em posições diferentes do histórico?* Sim. Ao tocar `A → B → A → C`, a música `A` aparece duas vezes no histórico porque ele guarda a ordem de reprodução (apenas ponteiros para a mesma música).
+
+## M08 — TAD Fila e otimização da LSE
+Simulação da fila da Atividade 1 (`A, B, C`, duas retiradas e uma inserção `D`):
+
+```
+inicial (A, B, C):    frente ──► [A]──► [B]──► [C|NULL] ◄── fim
+desenfileirar():      retorna A -> frente ──► [B]──► [C|NULL] ◄── fim
+desenfileirar():      retorna B -> frente ──► [C|NULL] ◄── fim
+enfileirar(D):        frente ──► [C]──► [D|NULL] ◄── fim
+```
+
+- **Composição da fila:** `struct fila { t_lse *lista; };` fica privada em `src/fila.c`, delegando tudo para `include/lse.h` (`lse_criar`, `lse_inserir_fim`, `lse_remover_inicio`, `lse_primeiro`, `lse_destruir`), sem acessar `t_elem` nem campos da lista. A integração com `player` fica para a M09.
+- **Otimização da LSE (`t_elem *fim`):** acrescentamos `t_elem *fim` apenas em `struct lse` dentro de `src/lse.c` (espaço extra O(1) por lista), preservando a interface pública de `include/lse.h`.
+- **Invariantes da LSE com `fim`:**
+  - Lista vazia: `inicio == NULL`, `fim == NULL` e `tamanho == 0`.
+  - Lista não vazia: `inicio != NULL`, `fim != NULL`, `fim` alcançável a partir de `inicio`, `fim->prox == NULL` e número de nós igual a `tamanho`.
+  - Um nó: `inicio == fim`.
+- **Atualização de `fim` nas operações que alteram a lista:**
+  - `lse_criar`: inicializa `inicio = NULL`, `fim = NULL`, `tamanho = 0`.
+  - `lse_inserir_inicio`: se `fim == NULL` (lista era vazia), define `fim = novo`.
+  - `lse_inserir_fim`: se `inicio == NULL`, liga `inicio = novo` e `fim = novo`; senão faz `fim->prox = novo; fim = novo;`.
+  - `lse_inserir_ordenado`: se o novo nó entrar no fim (`atual == NULL`, inclusive em lista vazia ou empate no último elemento), atualiza `fim = novo`.
+  - `lse_remover_inicio`: se a lista ficar vazia (`inicio == NULL`), zera `fim = NULL`.
+  - `lse_remover`: se o nó removido era o último (`atual == fim`), atualiza `fim = anterior` (que já é `NULL` quando era o único nó).
+  - `lse_destruir`: percorre a partir de `inicio` liberando cada nó e depois `free(lista)` (sem liberar `fim` separadamente).
+- **Prova por inspeção de O(1) em `lse_inserir_fim`:** testes funcionais confirmam corretude, mas não provam complexidade. Inspecionando `lse_inserir_fim` em `src/lse.c`, a função não possui nenhum `while` ou `for`: apenas aloca o nó e liga direto via `lista->fim->prox = novo; lista->fim = novo;`, executando número constante de passos.
+- **Complexidade (Antes × Depois):**
+
+| Operação | Antes (sem `fim`) | Depois (com `fim`) |
+|---|---|---|
+| Enfileirar (`lse_inserir_fim`) | O(n) | O(1) |
+| Desenfileirar / frente | O(1) | O(1) |
+| Inserir ordenado / remover por chave (pior caso) | O(n) | O(n) |
+| Destruir | O(n) | O(n) |

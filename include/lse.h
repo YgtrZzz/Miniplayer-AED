@@ -43,7 +43,7 @@ void lse_percorrer(const t_lse *lista, t_lse_visitar visitar);
 int lse_inserir_inicio(t_lse *lista, void *carga);
 
 /*
- * Insere um novo no no final da lista percorrendo a cadeia (O(n)).
+ * Insere um novo no no final da lista em O(1) usando o ponteiro fim interno.
  * Parametros: lista (nao nula) e carga (ponteiro generico; NULL e aceito).
  * Retorno: 1 em sucesso, 0 se lista for NULL ou houver falha de alocacao.
  * Memoria: a lista aloca o no e guarda apenas o ponteiro da carga, sem copia-la.

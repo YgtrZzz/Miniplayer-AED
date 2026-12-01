@@ -14,12 +14,14 @@ Projeto integrador progressivo, em duplas, em C. Reprodução **simulada**.
   - `make test_m05` — inserção ordenada estável e testes de regressão (M05)
   - `make test_m06` — TAD Pilha por composição com LSE (M06)
   - `make test_m07` — histórico e navegação com duas pilhas (M07)
+  - `make test_m08` — TAD Fila (FIFO) e otimização da LSE com ponteiro `fim` (M08)
   - `make test_missoes` — executa todas as missões instaladas em `missoes/M*/`
 - **Testes unitários do kit inicial:**
   - `make build/test_musica && ./build/test_musica` (M01 — passando)
   - `make build/test_lse && ./build/test_lse` (M02–M04 — passando)
   - `make build/test_pilha && ./build/test_pilha` (M06, com teste próprio de intercalação — passando)
-  - `make test` — executa todos os testes do kit (`test_musica`, `test_lse`, `test_pilha`, `test_fila`). **ATENÇÃO:** `test_fila` falha intencionalmente até que a missão M08 seja implementada.
+  - `make build/test_fila && ./build/test_fila` (M08 — passando)
+  - `make test` — executa todos os testes do kit (`test_musica`, `test_lse`, `test_pilha`, `test_fila` — todos passando).
 
 ## Contratos
 - `void *carga` é genérico; a lista não conhece `t_musica`.
@@ -32,7 +34,7 @@ Projeto integrador progressivo, em duplas, em C. Reprodução **simulada**.
 ## Como documentar
 Preencher `docs/arquitetura.md`, `docs/contratos.md`, `docs/diario-de-bordo.md` e `docs/relatorio-testes.md` a cada missão. Ver `GUIA_ESTUDANTE.md`.
 
-## Estado atual (M01 a M07)
+## Estado atual (M01 a M08)
 - **M01:** módulo `musica` (`musica_criar`, `musica_destruir`) e testes em `tests/test_musica.c`.
 - **M02:** TAD `lse` opaco, criação, tamanho, consulta ao primeiro elemento e destruição de lista vazia (`make test_m02`).
 - **M03:** encadeamento de nós, `lse_inserir_inicio`, `lse_percorrer` com callback e `lse_destruir` com callback opcional (`make test_m03`).
@@ -40,4 +42,5 @@ Preencher `docs/arquitetura.md`, `docs/contratos.md`, `docs/diario-de-bordo.md` 
 - **M05:** `lse_inserir_ordenado` com comparador genérico e estabilidade em empates (`make test_m05`).
 - **M06:** TAD `pilha` genérico LIFO por composição sobre a LSE (`make test_m06` e `tests/test_pilha.c`).
 - **M07:** módulo `player` (`include/player.h` e `src/player.c`) com histórico e avanço usando duas pilhas (`make test_m07` e `tests/test_player.c`).
-- **Pendentes (próximas missões):** `fila` (M08) e integração/arquivos (M09–M10).
+- **M08:** TAD `fila` genérico FIFO por composição sobre a LSE e otimização de `lse_inserir_fim` para O(1) com ponteiro `fim` privado (`make test_m08` e `tests/test_fila.c`).
+- **Pendentes (próximas missões):** integração da fila com o `player` (M09) e persistência em arquivos (M10).
