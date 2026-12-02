@@ -10,22 +10,19 @@
 | T05 | M01 | `musica_destruir` | ponteiro `NULL` | sem erro / sem acesso inválido | igual | ok |
 
 ## Casos-limite
-- **Estrutura vazia:** testada em M02, M03, M04, M05, M06 e M08 (`lse_tamanho == 0`, `lse_primeiro == NULL`, `lse_percorrer` com 0 visitas, `lse_buscar`/`lse_remover`/`lse_remover_inicio` retornando `NULL`, `lse_inserir_fim` e `lse_inserir_ordenado` inserindo o primeiro nó atualizando `inicio` e `fim`, na pilha `pilha_topo`/`pilha_desempilhar` retornando `NULL`, e na fila `fila_frente`/`fila_desenfileirar` retornando `NULL` e `fila_destruir` em fila vazia).
-- **Estrutura com um elemento:** testada em M03, M04, M05, M06 e M08 (inserção no início, no fim e ordenada mantendo `inicio == fim`, percurso com 1 visita, remoção por chave, `lse_remover_inicio`, `pilha_desempilhar` e `fila_desenfileirar` devolvendo a estrutura ao estado vazio com `inicio == NULL` e `fim == NULL`, seguida de reinserção).
-- **Chave inexistente:** testada em M04 (`lse_buscar` e `lse_remover` retornam `NULL` e preservam o tamanho e o encadeamento da lista).
-- **Falha de alocação (estratégia de simulação):** o código verifica o retorno `NULL` de `malloc` (ou retorno `0` de `pilha_empilhar`) em `musica_criar`, `lse_criar`, `lse_inserir_inicio`, `lse_inserir_fim`, `lse_inserir_ordenado`, `pilha_criar`, `fila_criar` (liberando `fila` se `lse_criar()` falhar), `player_criar` (liberando `p` e `historico` em falha parcial) e nas navegações `player_reproduzir`/`player_anterior`/`player_avancar` (onde só efetivamos a troca depois que `pilha_empilhar` retorna `1`, deixando o estado intacto em erro). A falha não foi forçada em execução; para simulá-la em um teste controlado, pode-se substituir temporariamente `malloc` por uma função ou macro auxiliar de teste que devolva `NULL` propositalmente.
+- **Estrutura vazia:** testada em M02 a M08 (LSE vazia com tamanho 0 e `inicio == fim == NULL`; pilha e fila vazias retornando `NULL`; `player` recém-criado com `atual == NULL` e `anterior`/`avancar` retornando `0`).
+- **Estrutura com um elemento:** testada em M03 a M08 (inserção e remoção do único nó zerando `inicio` e `fim`; pilha e fila voltando a ficar vazias; `player` com 1 música sem histórico nem avanço).
+- **Chave inexistente:** testada em M04 (`lse_buscar` e `lse_remover` retornam `NULL` sem alterar a lista).
+- **Falha de alocação:** todo `malloc` e `pilha_empilhar` é checado antes de alterar o estado, liberando alocações parciais em `pilha_criar`, `fila_criar` e `player_criar`. A falha não foi forçada na prática; para simular em teste, basta trocar temporariamente `malloc` por uma função de teste que devolva `NULL`.
 
 ## Memória
-- **Ambiente e compilação:** Windows com GCC (MSYS2 UCRT64), compilando todos os módulos e testes com `-std=c11 -Wall -Wextra -Wpedantic -g -Iinclude` sem nenhum aviso (*warning*).
-- **Revisão de alocação e liberação:**
-  - `musica_criar` aloca 1 `t_musica`; `musica_destruir` libera com `free(carga)`.
-  - `lse_criar` aloca 1 `t_lse` (com `inicio`, `fim` e `tamanho`); `lse_inserir_inicio`, `lse_inserir_fim` e `lse_inserir_ordenado` alocam 1 `t_elem` por inserção.
-  - `lse_remover` e `lse_remover_inicio` liberam apenas o `t_elem` removido (atualizando `fim` quando necessário) e devolvem a carga.
-  - `lse_destruir` salva `atual->prox` antes de chamar `destruir_carga(atual->carga)` (quando não nulo) e `free(atual)`, encerrando com `free(lista)`.
-  - `pilha_criar` aloca 1 `t_pilha` e 1 `t_lse` (liberando `t_pilha` se `lse_criar()` falhar); `pilha_destruir` chama `lse_destruir` repassando o callback opcional e libera `t_pilha`.
-  - `player_criar` aloca `t_player` e 2 `t_pilha` (liberando alocações parciais em erro); `player_destruir` chama `pilha_destruir(..., NULL)` nas duas pilhas e libera `t_player`, nunca liberando músicas.
-  - `fila_criar` aloca 1 `t_fila` e 1 `t_lse` (liberando `t_fila` se `lse_criar()` falhar); `fila_destruir` chama `lse_destruir` repassando o callback opcional e libera `t_fila`.
-- **Nota sobre ferramentas:** o Valgrind não está disponível nativamente no Windows; caso o projeto seja executado em Linux/WSL antes da entrega final, será rodado `valgrind --leak-check=full` sobre os binários de `build/`.
+- **Ambiente e compilação:** Windows com GCC (MSYS2 UCRT64), compilando tudo com `-std=c11 -Wall -Wextra -Wpedantic -g -Iinclude` sem nenhum aviso.
+- **Revisão manual de `malloc` e `free`:**
+  - `musica`: `musica_criar` aloca 1 `t_musica`; `musica_destruir` dá `free`.
+  - `lse`: `lse_criar` aloca `t_lse` (`inicio`, `fim`, `tamanho`); inserções alocam 1 `t_elem`; remoções liberam só o nó e devolvem a carga; `lse_destruir` libera todos os nós (chamando callback se não for `NULL`) e a `t_lse`.
+  - `pilha` e `fila`: alocam a struct + `t_lse` (liberando a struct se `lse_criar` falhar); destruir chama `lse_destruir` e dá `free` na struct.
+  - `player`: aloca `t_player` + 2 `t_pilha` (desfazendo alocações parciais em erro); `player_destruir` destrói as duas pilhas com callback `NULL` e libera `t_player`, sem liberar músicas.
+- **Observação:** como não temos Valgrind nativo no Windows, conferimos manualmente cada `malloc` e `free` e compilamos com todos os avisos ligados.
 
 ## M02 — Resultados (`lse` — contrato de lista vazia)
 | ID | Missão | Função/contrato | Cenário | Esperado | Obtido | Status |

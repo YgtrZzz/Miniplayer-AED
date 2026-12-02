@@ -7,4 +7,4 @@
 - [x] Falha de empilhamento preserva estado.
 - [x] Músicas não são liberadas pelo player.
 - [x] Testes M07, regressão e teste próprio executados.
-- [ ] Documentação cumulativa e commit final.
+- [x] Documentação cumulativa e commit final.
