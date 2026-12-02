@@ -10,7 +10,12 @@
 | miniplayer | Simulação e integração | demais TADs |
 
 ## Diagrama de dependências
-MiniPlayer → (LSE, Player, Fila) → (Pilha, Fila) → LSE → t_elem interno.
+```
+MiniPlayer ──► Player ──► Pilha ──► LSE ──► t_elem (interno)
+    │            └──────► musica
+    ├────────► Fila ─────────────► LSE
+    └────────► LSE (biblioteca de músicas)
+```
 
 ## Decisões técnicas
 - **Por que `void *`?** Permite guardar qualquer tipo de dado (`int`, `t_musica`, etc.) na mesma LSE sem duplicar código e sem a lista precisar conhecer `t_musica`. Quando precisamos comparar, visitar ou liberar uma carga, passamos uma função callback (`t_comparador`, `t_lse_visitar`, `destruir_carga`).

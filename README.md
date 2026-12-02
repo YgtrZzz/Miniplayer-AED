@@ -21,7 +21,8 @@ Projeto integrador progressivo, em duplas, em C. Reprodução **simulada**.
   - `make build/test_lse && ./build/test_lse` (M02–M04 — passando)
   - `make build/test_pilha && ./build/test_pilha` (M06, com teste próprio de intercalação — passando)
   - `make build/test_fila && ./build/test_fila` (M08 — passando)
-  - `make test` — executa todos os testes do kit (`test_musica`, `test_lse`, `test_pilha`, `test_fila` — todos passando).
+  - `make build/test_player && ./build/test_player` (M07, teste próprio do `player` — passando)
+  - `make test` — executa todos os testes acima (`test_musica`, `test_lse`, `test_pilha`, `test_fila`, `test_player` — todos passando).
 
 ## Contratos
 - `void *carga` é genérico; a lista não conhece `t_musica`.

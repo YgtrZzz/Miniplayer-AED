@@ -30,7 +30,8 @@ void *lse_remover_inicio(t_lse *lista);
 /* Busca a primeira carga com comparar(carga, chave) == 0. Retorna NULL se nao achar ou NULL. */
 void *lse_buscar(const t_lse *lista, const void *chave, t_comparador comparar);
 
-/* Remove o primeiro no com comparar(carga, chave) == 0, libera o no e devolve a carga. */
+/* Remove o primeiro no com comparar(carga, chave) == 0, libera so o no e devolve a carga.
+   Retorna NULL se nao achar ou se lista/comparar forem NULL (lista inalterada). */
 void *lse_remover(t_lse *lista, const void *chave, t_comparador comparar);
 
 /* Insere mantendo a ordem de comparar(existente, nova), com empates estaveis. Retorna 1 ou 0. */
