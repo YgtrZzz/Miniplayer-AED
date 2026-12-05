@@ -10,10 +10,10 @@
 | T05 | M01 | `musica_destruir` | ponteiro `NULL` | sem erro / sem acesso inválido | igual | ok |
 
 ## Casos-limite
-- **Estrutura vazia:** testada em M02 a M08 (LSE vazia com tamanho 0 e `inicio == fim == NULL`; pilha e fila vazias retornando `NULL`; `player` recém-criado com `atual == NULL` e `anterior`/`avancar` retornando `0`).
-- **Estrutura com um elemento:** testada em M03 a M08 (inserção e remoção do único nó zerando `inicio` e `fim`; pilha e fila voltando a ficar vazias; `player` com 1 música sem histórico nem avanço).
-- **Chave inexistente:** testada em M04 (`lse_buscar` e `lse_remover` retornam `NULL` sem alterar a lista).
-- **Falha de alocação:** todo `malloc`, `pilha_empilhar` e `player_reproduzir` é checado antes de alterar o estado, liberando alocações parciais em `pilha_criar`, `fila_criar` e `player_criar` (incluindo a fila na M09). Em `player_proximo`, consultamos `fila_frente` antes de retirar, preservando a fila se `player_reproduzir` falhar. A falha não foi forçada na prática; para simular em teste, basta trocar temporariamente `malloc` por uma função de teste que devolva `NULL`.
+- **Estrutura vazia:** testada em M02 a M10 (LSE vazia com tamanho 0 e `inicio == fim == NULL`; pilha e fila vazias retornando `NULL`; `player` recém-criado com `atual == NULL` e `anterior`/`avancar`/`proximo` retornando `0`; arquivo de 0 bytes na M10 gerando lista vazia válida).
+- **Estrutura com um elemento:** testada em M03 a M10 (inserção e remoção do único nó zerando `inicio` e `fim`; pilha e fila voltando a ficar vazias; `player` com 1 música sem histórico nem avanço; ida e volta de 1 música com 79 bytes na M10).
+- **Chave inexistente:** testada em M04 (`lse_buscar` e `lse_remover` retornam `NULL` sem alterar a lista) e M10 (arquivo inexistente retorna `NULL`).
+- **Falha de alocação e erro de arquivo:** todo `malloc`, `pilha_empilhar`, `player_reproduzir` e `lse_inserir_fim` é checado antes de alterar o estado, liberando alocações parciais em `pilha_criar`, `fila_criar`, `player_criar` e `biblioteca_carregar` (que também fecha `FILE *` e destrói a lista parcial com `musica_destruir`). Em `player_proximo`, consultamos `fila_frente` antes de retirar. A falha de alocação não foi forçada na prática; para simular em teste, basta trocar temporariamente `malloc` por uma função de teste que devolva `NULL`.
 
 ## Memória
 - **Ambiente e compilação:** Windows com GCC (MSYS2 UCRT64), compilando tudo com `-std=c11 -Wall -Wextra -Wpedantic -g -Iinclude` sem nenhum aviso.
@@ -22,6 +22,7 @@
   - `lse`: `lse_criar` aloca `t_lse` (`inicio`, `fim`, `tamanho`); inserções alocam 1 `t_elem`; remoções liberam só o nó e devolvem a carga; `lse_destruir` libera todos os nós (chamando callback se não for `NULL`) e a `t_lse`.
   - `pilha` e `fila`: alocam a struct + `t_lse` (liberando a struct se `lse_criar` falhar); destruir chama `lse_destruir` e dá `free` na struct.
   - `player`: aloca `t_player` + 2 `t_pilha` + 1 `t_fila` (desfazendo alocações parciais em erro); `player_destruir` destrói as duas pilhas e a fila com callback `NULL` e libera `t_player`, sem liberar músicas.
+  - `persistencia`: `biblioteca_salvar` não aloca músicas e fecha o `FILE *`; `biblioteca_carregar` aloca nova `t_lse` e `t_musica`, liberando a música pendente, fechando `FILE *` e chamando `lse_destruir(lista, musica_destruir)` em qualquer erro.
 - **Observação:** como não temos Valgrind nativo no Windows, conferimos manualmente cada `malloc` e `free` e compilamos com todos os avisos ligados.
 
 ## M02 — Resultados (`lse` — contrato de lista vazia)
@@ -118,3 +119,16 @@ Comandos executados (Windows/MSYS2): `mingw32-make -n test_missoes` (confirmando
 | T62 | M01–M08 | regressão | `test_musica`, `test_lse`, `test_pilha`, `test_fila`, `test_player`, `test_m02` a `test_m08` | todos passam sem avisos | igual | ok |
 
 Comandos executados (Windows/MSYS2): `mingw32-make -n test_missoes` (incluindo `test_m07` com `src/fila.c` e `test_m09`) e compilação/execução com `gcc -std=c11 -Wall -Wextra -Wpedantic -g -Iinclude` de todos os testes sem avisos.
+
+## M10 — Resultados (`persistencia` — biblioteca em arquivo texto)
+| ID | Missão | Função/contrato | Cenário | Esperado | Obtido | Status |
+|---|---|---|---|---|---|---|
+| T63 | M10 | `make -n test_m10` (antes de criar `persistencia.c`) | módulo ainda não criado | erro de alvo ausente (`src/persistencia.c`) | confirmado | ok |
+| T64 | M10 | `test_m10.c` (ida e volta) | lista vazia, 3 músicas com duplicatas, CRLF e última linha sem quebra | ordem e campos preservados; arquivo vazio gera lista vazia | igual | ok |
+| T65 | M10 | `test_m10.c` (inválidos) | duração negativa, campos vazios/extras/faltantes, overflow, linha vazia, linha > 256 bytes, `NUL` embutido, arquivo inexistente | `NULL` sem vazar memória | igual | ok |
+| T66 | M10 | `test_m10.c` (validação prévia) | salvar música com `;` no título sobre arquivo `"preservar\n"` e argumentos `NULL` | retorna `0` e preserva arquivo existente intacto | `M10: testes passaram` | ok |
+| T67 | M10 | `tests/test_persistencia.c` (teste próprio) | caminho `""`, `id` negativo, `duracao == 0`, texto 79 vs. 80 bytes, espaços em números, carga `NULL` e troca segura de biblioteca com `player` | bordas validadas e sessão anterior preservada em falha | `test_persistencia: OK` | ok |
+| T68 | M10 | demonstração em 2 execuções | execução 1 (`salvar`), encerra processo, execução 2 (`carregar` + reproduzir no `player`) | 2 músicas salvas e recuperadas com sucesso em processos separados | confirmado | ok |
+| T69 | M01–M09 | regressão | `test_musica`, `test_lse`, `test_pilha`, `test_fila`, `test_player`, `test_miniplayer`, `test_m02` a `test_m09` | todos passam sem avisos | igual | ok |
+
+Comandos executados (Windows/MSYS2): `mingw32-make -n test_missoes` (confirmando `test_m02` a `test_m10`), compilação e execução com `gcc -std=c11 -Wall -Wextra -Wpedantic -g -Iinclude` de `test_m10`, `test_persistencia` (incluindo as duas execuções `salvar` e `carregar`) e regressão completa sem avisos.

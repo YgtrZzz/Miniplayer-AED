@@ -16,15 +16,17 @@ Projeto integrador progressivo, em duplas, em C. Reprodução **simulada**.
   - `make test_m07` — histórico e navegação com duas pilhas (M07)
   - `make test_m08` — TAD Fila (FIFO) e otimização da LSE com ponteiro `fim` (M08)
   - `make test_m09` — integração da fila FIFO no controlador `player` (M09)
+  - `make test_m10` — persistência textual da biblioteca em arquivo (M10)
   - `make test_missoes` — executa todas as missões instaladas em `missoes/M*/`
-- **Testes unitários do kit inicial:**
+- **Testes unitários e demonstrações:**
   - `make build/test_musica && ./build/test_musica` (M01 — passando)
   - `make build/test_lse && ./build/test_lse` (M02–M04 — passando)
   - `make build/test_pilha && ./build/test_pilha` (M06, com teste próprio de intercalação — passando)
   - `make build/test_fila && ./build/test_fila` (M08 — passando)
   - `make build/test_player && ./build/test_player` (M07, teste próprio do `player` — passando)
   - `make build/test_miniplayer && ./build/test_miniplayer` (M09, demonstração integrada com biblioteca — passando)
-  - `make test` — executa todos os testes acima (`test_musica`, `test_lse`, `test_pilha`, `test_fila`, `test_player`, `test_miniplayer` — todos passando).
+  - `make build/test_persistencia && ./build/test_persistencia` (M10, teste próprio; também aceita `salvar <arq>` e `carregar <arq>` em duas execuções)
+  - `make test` — executa todos os testes acima (`test_musica`, `test_lse`, `test_pilha`, `test_fila`, `test_player`, `test_miniplayer`, `test_persistencia` — todos passando).
 
 ## Contratos
 - `void *carga` é genérico; a lista não conhece `t_musica`.
@@ -37,7 +39,7 @@ Projeto integrador progressivo, em duplas, em C. Reprodução **simulada**.
 ## Como documentar
 Preencher `docs/arquitetura.md`, `docs/contratos.md`, `docs/diario-de-bordo.md` e `docs/relatorio-testes.md` a cada missão. Ver `GUIA_ESTUDANTE.md`.
 
-## Estado atual (M01 a M09)
+## Estado atual (M01 a M10)
 - **M01:** módulo `musica` (`musica_criar`, `musica_destruir`) e testes em `tests/test_musica.c`.
 - **M02:** TAD `lse` opaco, criação, tamanho, consulta ao primeiro elemento e destruição de lista vazia (`make test_m02`).
 - **M03:** encadeamento de nós, `lse_inserir_inicio`, `lse_percorrer` com callback e `lse_destruir` com callback opcional (`make test_m03`).
@@ -47,4 +49,5 @@ Preencher `docs/arquitetura.md`, `docs/contratos.md`, `docs/diario-de-bordo.md` 
 - **M07:** módulo `player` (`include/player.h` e `src/player.c`) com histórico e avanço usando duas pilhas (`make test_m07` e `tests/test_player.c`).
 - **M08:** TAD `fila` genérico FIFO por composição sobre a LSE e otimização de `lse_inserir_fim` para O(1) com ponteiro `fim` privado (`make test_m08` e `tests/test_fila.c`).
 - **M09:** integração da `fila` ao `player` (`player_enfileirar`, `player_proxima`, `player_proximo`) e demonstração com biblioteca (`make test_m09` e `tests/test_miniplayer.c`).
-- **Pendentes (próximas missões):** persistência da biblioteca em arquivo (M10) e testes finais (M11).
+- **M10:** módulo `persistencia` (`include/persistencia.h` e `src/persistencia.c`) para salvar e carregar a biblioteca em texto (`make test_m10` e `tests/test_persistencia.c`).
+- **Pendentes (próximas missões):** testes finais e integração geral (M11) e apresentação (M12).

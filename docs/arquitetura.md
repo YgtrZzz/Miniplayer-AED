@@ -7,6 +7,7 @@
 | pilha | Política LIFO | lse |
 | player | Histórico, avanço e fila de próximas | pilha, fila, musica |
 | fila | Política FIFO | lse |
+| persistencia | Salvar e carregar biblioteca em arquivo texto | lse, musica |
 | miniplayer | Simulação e integração | demais TADs |
 
 ## Diagrama de dependências
@@ -14,6 +15,7 @@
 MiniPlayer ──► Player ──► Pilha ──► LSE ──► t_elem (interno)
     │            ├───► Fila  ──► LSE
     │            └───► musica
+    ├────────► Persistência ──► LSE, musica ──► arquivo texto
     └────────► LSE (biblioteca de músicas)
 ```
 
@@ -211,3 +213,22 @@ Simulação da M09 (histórico e avanço: base → topo; fila: frente → fim):
 - **Falhas e consistência:** em `player_criar`, se `fila_criar()` falhar, liberamos `avanco`, `historico` e `p`. Em `player_proximo`, primeiro consultamos `fila_frente(p->fila)`; depois chamamos `player_reproduzir(p, prox)`; só se der certo (`1`) chamamos `fila_desenfileirar(p->fila)`. Se faltar memória ao empilhar no histórico dentro de `player_reproduzir`, a fila e o estado anterior continuam intactos.
 - **Duplicatas e propriedade:** a mesma música pode entrar várias vezes na fila. Se a frente já for igual à música atual, `player_reproduzir` retorna `1` sem mudar as pilhas e `player_proximo` consome apenas uma entrada da fila. `player_destruir` chama `fila_destruir(p->fila, NULL)` e nunca libera músicas; na demonstração (`tests/test_miniplayer.c`), destruímos `player` antes de destruir a biblioteca.
 - **Complexidade:** `player_enfileirar` e `player_proxima` são **O(1)** (graças à otimização da M08); `player_anterior` e `player_avancar` são **O(1)**; `player_proximo` é **O(k + 1)** (onde `k` é o tamanho do avanço limpo quando a música muda); `player_destruir` é **O(h + a + q)** (`h` histórico, `a` avanço, `q` fila).
+
+## M10 — Persistência da biblioteca
+Novo módulo `persistencia` (`include/persistencia.h` e `src/persistencia.c`), que usa apenas a interface pública da `lse` (`lse_percorrer`, `lse_criar`, `lse_inserir_fim`, `lse_destruir`) e de `musica` (`musica_criar`, `musica_destruir`), mantendo a LSE genérica e `t_elem` privado:
+
+```
+Salvar:   LSE -> lse_percorrer (validação + fprintf) -> arquivo texto
+Carregar: arquivo texto -> fgetc + strchr + strtol -> musica_criar -> lse_inserir_fim -> nova LSE
+```
+
+- **Formato textual:** uma música por linha no formato `id;titulo;artista;duracao`, sem cabeçalho, preservando ordem e duplicatas. Textos têm de 1 a 79 bytes sem `;`, `\r`, `\n` ou `\0` (sem truncar); `id` é `int` (pode ser negativo) e `duracao >= 0`; arquivo vazio (0 bytes) gera biblioteca vazia. Aceita LF, CRLF e última linha sem quebra.
+- **Callback sem contexto (`lse_percorrer`):** como o callback `void (*)(void *)` não recebe `FILE *`, usamos uma struct `static` privada (`ctx_salvar`) com `FILE *arquivo` e `int erro`, reinicializada a cada chamada. Limitação: solução sequencial, não reentrante e não *thread-safe*.
+- **Limpeza em falha e proteção de arquivo:** em `biblioteca_salvar`, fazemos um primeiro `lse_percorrer` só de validação antes de abrir com `"w"`, evitando apagar um arquivo existente se houver registro inválido. Em `biblioteca_carregar`, se alguma linha falhar ou `lse_inserir_fim` falhar, liberamos a música não inserida (quando houver), fechamos o arquivo e chamamos `lse_destruir(lista, musica_destruir)`.
+- **Troca segura de biblioteca e propriedade:** fila, histórico e música atual continuam temporários (só a biblioteca vai para disco). Ao trocar a biblioteca em execução, carregamos a nova lista e criamos um novo `player` antes de destruir o `player` antigo e só depois liberar a biblioteca antiga; se falhar, nada muda.
+- **Limites do formato:** campos de texto não podem conter `;`, CR, LF ou NUL; erro de escrita durante `fprintf` pode deixar arquivo parcial (substituição atômica via arquivo temporário é extensão opcional).
+- **Complexidade:** `biblioteca_salvar` **O(n)** (dois percursos), `biblioteca_carregar` **O(n)** (linhas limitadas a 256 bytes + `lse_inserir_fim` O(1) da M08) e destruição de lista parcial **O(n)**; memória auxiliar **O(1)** além da lista carregada O(n).
+- **Reflexões da M10:**
+  - *Por que não gravar os ponteiros?* Endereços de memória só existem enquanto o programa está rodando; em outra execução os dados ficam em outros endereços e os ponteiros antigos seriam inválidos.
+  - *Como evitar vazamentos em arquivo inválido?* Em qualquer erro durante o carregamento, fechamos o `FILE *`, liberamos eventual `t_musica` ainda não inserida e destruímos toda a lista parcial com `lse_destruir(lista, musica_destruir)`.
+  - *Como proteger o arquivo de falhas de escrita?* Validamos todos os registros antes de abrir o arquivo com `"w"` (não truncando arquivo existente se houver dado inválido) e conferimos o retorno de `fprintf`, `ferror` e `fclose` (e numa melhoria futura daria para gravar num arquivo temporário e renomear só no sucesso).

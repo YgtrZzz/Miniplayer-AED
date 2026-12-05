@@ -20,8 +20,10 @@ $(BUILD)/test_player: tests/test_player.c src/player.c src/pilha.c src/fila.c sr
 	$(CC) $(CFLAGS) $^ -o $@
 $(BUILD)/test_miniplayer: tests/test_miniplayer.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
-test: $(BUILD)/test_musica $(BUILD)/test_lse $(BUILD)/test_pilha $(BUILD)/test_fila $(BUILD)/test_player $(BUILD)/test_miniplayer
-	@set -e; for t in $(BUILD)/test_musica $(BUILD)/test_lse $(BUILD)/test_pilha $(BUILD)/test_fila $(BUILD)/test_player $(BUILD)/test_miniplayer; do echo "== $$t =="; ./$$t; done
+$(BUILD)/test_persistencia: tests/test_persistencia.c src/persistencia.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c | $(BUILD)
+	$(CC) $(CFLAGS) $^ -o $@
+test: $(BUILD)/test_musica $(BUILD)/test_lse $(BUILD)/test_pilha $(BUILD)/test_fila $(BUILD)/test_player $(BUILD)/test_miniplayer $(BUILD)/test_persistencia
+	@set -e; for t in $(BUILD)/test_musica $(BUILD)/test_lse $(BUILD)/test_pilha $(BUILD)/test_fila $(BUILD)/test_player $(BUILD)/test_miniplayer $(BUILD)/test_persistencia; do echo "== $$t =="; ./$$t; done
 clean:
 	rm -rf $(BUILD)
 

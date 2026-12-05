@@ -309,3 +309,22 @@ Na M09, `player_criar` passa a criar também a `t_fila` interna (liberando `avan
 - **Complexidade:** O(k + 1), onde `k` é o tamanho do avanço limpo quando a música muda.
 - **Invariantes preservadas:** nenhuma estrutura guarda `NULL`; estado intacto em erro.
 - **Testes associados:** `missoes/M09/test_m09.c`, `tests/test_miniplayer.c`.
+
+## M10 — Contratos implementados (`persistencia`)
+### `int biblioteca_salvar(const t_lse *biblioteca, const char *caminho)`
+- **Pré-condições:** `biblioteca != NULL`, `caminho != NULL` e não vazio; todas as cargas da biblioteca devem ser `t_musica *` válidas (sem `NULL`, `duracao >= 0`, `titulo` e `artista` com 1..79 bytes sem `;`, `\r` ou `\n`).
+- **Pós-condições:** valida todos os registros antes de abrir `caminho` com `"w"` (não trunca arquivo existente se houver registro inválido); grava uma linha `id;titulo;artista;duracao\n` por música na ordem da lista, sem modificar a lista nem as músicas.
+- **Retorno:** `1` se todas as escritas e `fclose` tiverem sucesso; `0` em qualquer erro.
+- **Memória:** não aloca nem libera músicas ou nós; fecha o `FILE *` em todos os caminhos.
+- **Complexidade:** tempo O(n), espaço auxiliar O(1).
+- **Invariantes preservadas:** biblioteca original intacta; arquivo anterior preservado em erro de validação.
+- **Testes associados:** `missoes/M10/test_m10.c`, `tests/test_persistencia.c`.
+
+### `t_lse *biblioteca_carregar(const char *caminho)`
+- **Pré-condições:** `caminho != NULL` e não vazio.
+- **Pós-condições:** lê o arquivo com limite de 256 bytes por linha usando `fgetc` (detecta `NUL` embutido e linhas longas), aceita LF/CRLF/última linha sem quebra, rejeita linhas vazias, campos faltantes/extras, textos vazios ou `>= 80` bytes (sem truncar) e números inválidos/fora de `int` ou com espaços (via `strtol`), e reconstrói uma nova lista preservando ordem e duplicatas com `lse_inserir_fim`. Em qualquer erro, fecha o arquivo e destrói a lista parcial.
+- **Retorno:** nova `t_lse *` proprietária das `t_musica` (vazia se arquivo tiver 0 bytes), ou `NULL` em qualquer erro (inclusive arquivo inexistente).
+- **Memória:** aloca nova `t_lse` e todas as `t_musica`; quem chama deve liberar com `lse_destruir(lista, musica_destruir)`. Em erro, libera tudo sem vazamentos.
+- **Complexidade:** tempo O(n), espaço auxiliar O(1) (mais O(n) da lista retornada).
+- **Invariantes preservadas:** lista retornada válida e independente; nenhuma biblioteca anterior é alterada.
+- **Testes associados:** `missoes/M10/test_m10.c`, `tests/test_persistencia.c`.
