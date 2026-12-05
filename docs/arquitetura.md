@@ -5,15 +5,15 @@
 | musica | Dados da música | biblioteca padrão |
 | lse | Nós genéricos e encadeamento | biblioteca padrão |
 | pilha | Política LIFO | lse |
-| player | Histórico e navegação (voltar/avançar) | pilha, musica |
+| player | Histórico, avanço e fila de próximas | pilha, fila, musica |
 | fila | Política FIFO | lse |
 | miniplayer | Simulação e integração | demais TADs |
 
 ## Diagrama de dependências
 ```
 MiniPlayer ──► Player ──► Pilha ──► LSE ──► t_elem (interno)
-    │            └──────► musica
-    ├────────► Fila ─────────────► LSE
+    │            ├───► Fila  ──► LSE
+    │            └───► musica
     └────────► LSE (biblioteca de músicas)
 ```
 
@@ -191,3 +191,23 @@ enfileirar(D):        frente ──► [C]──► [D|NULL] ◄── fim
 | Desenfileirar / frente | O(1) | O(1) |
 | Inserir ordenado / remover por chave (pior caso) | O(n) | O(n) |
 | Destruir | O(n) | O(n) |
+
+## M09 — Integração da fila de reprodução
+Integração da `t_fila` da M08 dentro de `struct player` (`src/player.c`), reunindo os três papéis: biblioteca (`t_lse`, dona das músicas), navegação (`t_pilha *historico`, `t_pilha *avanco`) e próximas (`t_fila *fila`).
+
+Simulação da M09 (histórico e avanço: base → topo; fila: frente → fim):
+
+| Ação | Histórico | Atual | Avanço | Fila |
+|---|---|---|---|---|
+| Reproduzir A | — | A | — | — |
+| Enfileirar B, C | — | A | — | B, C |
+| Próximo | A | B | — | C |
+| Anterior | — | A | B | C |
+| Próximo | A | C | — | — |
+| Avançar (falha) | A | C | — | — |
+
+- **Por que o avanço ficou vazio e por que Próximo ≠ Avançar:** `player_proximo` consome a frente da fila e chama `player_reproduzir`; como `C` é diferente da atual `A`, `player_reproduzir` limpa a pilha de avanço (assim a chamada seguinte de `player_avancar` retorna `0`). Já `player_anterior` e `player_avancar` navegam apenas nas pilhas e não mexem na fila.
+- **Composição e encapsulamento:** `struct player` ganhou apenas `t_fila *fila` privada em `src/player.c`, usando somente as interfaces públicas de `pilha.h` e `fila.h` (sem acessar `lse.h` nem `t_elem`).
+- **Falhas e consistência:** em `player_criar`, se `fila_criar()` falhar, liberamos `avanco`, `historico` e `p`. Em `player_proximo`, primeiro consultamos `fila_frente(p->fila)`; depois chamamos `player_reproduzir(p, prox)`; só se der certo (`1`) chamamos `fila_desenfileirar(p->fila)`. Se faltar memória ao empilhar no histórico dentro de `player_reproduzir`, a fila e o estado anterior continuam intactos.
+- **Duplicatas e propriedade:** a mesma música pode entrar várias vezes na fila. Se a frente já for igual à música atual, `player_reproduzir` retorna `1` sem mudar as pilhas e `player_proximo` consome apenas uma entrada da fila. `player_destruir` chama `fila_destruir(p->fila, NULL)` e nunca libera músicas; na demonstração (`tests/test_miniplayer.c`), destruímos `player` antes de destruir a biblioteca.
+- **Complexidade:** `player_enfileirar` e `player_proxima` são **O(1)** (graças à otimização da M08); `player_anterior` e `player_avancar` são **O(1)**; `player_proximo` é **O(k + 1)** (onde `k` é o tamanho do avanço limpo quando a música muda); `player_destruir` é **O(h + a + q)** (`h` histórico, `a` avanço, `q` fila).

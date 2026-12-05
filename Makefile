@@ -16,10 +16,12 @@ $(BUILD)/test_pilha: tests/test_pilha.c src/pilha.c src/lse.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
 $(BUILD)/test_fila: tests/test_fila.c src/fila.c src/lse.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
-$(BUILD)/test_player: tests/test_player.c src/player.c src/pilha.c src/lse.c src/musica.c | $(BUILD)
+$(BUILD)/test_player: tests/test_player.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
-test: $(BUILD)/test_musica $(BUILD)/test_lse $(BUILD)/test_pilha $(BUILD)/test_fila $(BUILD)/test_player
-	@set -e; for t in $(BUILD)/test_musica $(BUILD)/test_lse $(BUILD)/test_pilha $(BUILD)/test_fila $(BUILD)/test_player; do echo "== $$t =="; ./$$t; done
+$(BUILD)/test_miniplayer: tests/test_miniplayer.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c | $(BUILD)
+	$(CC) $(CFLAGS) $^ -o $@
+test: $(BUILD)/test_musica $(BUILD)/test_lse $(BUILD)/test_pilha $(BUILD)/test_fila $(BUILD)/test_player $(BUILD)/test_miniplayer
+	@set -e; for t in $(BUILD)/test_musica $(BUILD)/test_lse $(BUILD)/test_pilha $(BUILD)/test_fila $(BUILD)/test_player $(BUILD)/test_miniplayer; do echo "== $$t =="; ./$$t; done
 clean:
 	rm -rf $(BUILD)
 
@@ -35,6 +37,9 @@ TESTES_MISSOES := $(patsubst missoes/M%/Makefile.incremental,test_m%,$(ARQUIVOS_
 
 # Incorpora as regras de cada missão, sem alterar seus arquivos.
 -include $(ARQUIVOS_MISSOES)
+
+# A partir da M09, player.c depende de fila.c (mantem M07/Makefile.incremental intocado).
+build/test_m07_incremental: src/fila.c
 
 .PHONY: test_missoes
 

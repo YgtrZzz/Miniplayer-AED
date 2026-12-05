@@ -1,5 +1,6 @@
 #include "player.h"
 #include "pilha.h"
+#include "fila.h"
 #include <stddef.h>
 #include <stdlib.h>
 
@@ -7,6 +8,7 @@ struct player {
     t_musica *atual;
     t_pilha *historico;
     t_pilha *avanco;
+    t_fila *fila;
 };
 
 /* Esvazia uma pilha sem liberar as musicas apontadas por ela (O(k)). */
@@ -29,6 +31,14 @@ t_player *player_criar(void) {
 
     p->avanco = pilha_criar();
     if (p->avanco == NULL) {
+        pilha_destruir(p->historico, NULL);
+        free(p);
+        return NULL;
+    }
+
+    p->fila = fila_criar();
+    if (p->fila == NULL) {
+        pilha_destruir(p->avanco, NULL);
         pilha_destruir(p->historico, NULL);
         free(p);
         return NULL;
@@ -103,11 +113,44 @@ t_musica *player_atual(const t_player *p) {
     return p->atual;
 }
 
+int player_enfileirar(t_player *p, t_musica *m) {
+    if (p == NULL || m == NULL) {
+        return 0;
+    }
+    return fila_enfileirar(p->fila, m);
+}
+
+t_musica *player_proxima(const t_player *p) {
+    if (p == NULL) {
+        return NULL;
+    }
+    return fila_frente(p->fila);
+}
+
+int player_proximo(t_player *p) {
+    if (p == NULL) {
+        return 0;
+    }
+
+    t_musica *prox = fila_frente(p->fila);
+    if (prox == NULL) {
+        return 0;
+    }
+
+    if (player_reproduzir(p, prox) == 0) {
+        return 0;
+    }
+
+    fila_desenfileirar(p->fila);
+    return 1;
+}
+
 void player_destruir(t_player *p) {
     if (p == NULL) {
         return;
     }
     pilha_destruir(p->historico, NULL);
     pilha_destruir(p->avanco, NULL);
+    fila_destruir(p->fila, NULL);
     free(p);
 }

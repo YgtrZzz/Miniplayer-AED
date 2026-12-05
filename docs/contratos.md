@@ -279,3 +279,33 @@ Os contratos públicos de `include/lse.h` permanecem inalterados; internamente `
 - **Complexidade:** O(n) (sem contar o callback).
 - **Invariantes preservadas:** sem vazamento de nós nem de `t_fila`.
 - **Testes associados:** `missoes/M08/test_m08.c` (`fifo`, `propriedade`), `tests/test_fila.c`.
+
+## M09 — Contratos implementados (`player` + `fila`)
+Na M09, `player_criar` passa a criar também a `t_fila` interna (liberando `avanco`, `historico` e `p` se falhar) e `player_destruir` passa a destruir `fila` com callback `NULL` (custo O(h + a + q), nunca liberando músicas). Os contratos da M07 continuam iguais.
+
+### `int player_enfileirar(t_player *p, t_musica *m)`
+- **Pré-condições:** `p != NULL` e `m != NULL`.
+- **Pós-condições:** coloca `m` no fim da fila interna via `fila_enfileirar`, permitindo duplicatas, sem alterar `atual`, `historico` ou `avanco`.
+- **Retorno:** `1` em sucesso; `0` se `p == NULL`, `m == NULL` ou falta de memória.
+- **Memória:** aloca só o nó interno da fila; não copia nem assume posse da música.
+- **Complexidade:** O(1) (após M08).
+- **Invariantes preservadas:** fila sem `NULL`; pilhas e `atual` intactos.
+- **Testes associados:** `missoes/M09/test_m09.c`, `tests/test_miniplayer.c`.
+
+### `t_musica *player_proxima(const t_player *p)`
+- **Pré-condições:** nenhuma (`p` pode ser `NULL`).
+- **Pós-condições:** consulta `fila_frente` sem remover nem alterar o estado.
+- **Retorno:** música da frente da fila; `NULL` se fila vazia ou `p == NULL`.
+- **Memória:** só leitura.
+- **Complexidade:** O(1).
+- **Invariantes preservadas:** todas.
+- **Testes associados:** `missoes/M09/test_m09.c`, `tests/test_miniplayer.c`.
+
+### `int player_proximo(t_player *p)`
+- **Pré-condições:** `p != NULL`.
+- **Pós-condições:** consulta `fila_frente`; se vazia, retorna `0` sem mudar nada. Senão chama `player_reproduzir(p, prox)` e, somente se retornar `1`, chama `fila_desenfileirar` para retirar uma entrada. Se `prox == p->atual`, consome uma entrada sem alterar pilhas; se diferente, limpa `avanco`. Em falha de reprodução, preserva fila e pilhas.
+- **Retorno:** `1` em sucesso; `0` se `p == NULL`, fila vazia ou falha de memória.
+- **Memória:** manipula apenas nós de fila/pilha; nunca libera músicas.
+- **Complexidade:** O(k + 1), onde `k` é o tamanho do avanço limpo quando a música muda.
+- **Invariantes preservadas:** nenhuma estrutura guarda `NULL`; estado intacto em erro.
+- **Testes associados:** `missoes/M09/test_m09.c`, `tests/test_miniplayer.c`.

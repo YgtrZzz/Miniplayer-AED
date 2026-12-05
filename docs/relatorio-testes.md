@@ -13,7 +13,7 @@
 - **Estrutura vazia:** testada em M02 a M08 (LSE vazia com tamanho 0 e `inicio == fim == NULL`; pilha e fila vazias retornando `NULL`; `player` recém-criado com `atual == NULL` e `anterior`/`avancar` retornando `0`).
 - **Estrutura com um elemento:** testada em M03 a M08 (inserção e remoção do único nó zerando `inicio` e `fim`; pilha e fila voltando a ficar vazias; `player` com 1 música sem histórico nem avanço).
 - **Chave inexistente:** testada em M04 (`lse_buscar` e `lse_remover` retornam `NULL` sem alterar a lista).
-- **Falha de alocação:** todo `malloc` e `pilha_empilhar` é checado antes de alterar o estado, liberando alocações parciais em `pilha_criar`, `fila_criar` e `player_criar`. A falha não foi forçada na prática; para simular em teste, basta trocar temporariamente `malloc` por uma função de teste que devolva `NULL`.
+- **Falha de alocação:** todo `malloc`, `pilha_empilhar` e `player_reproduzir` é checado antes de alterar o estado, liberando alocações parciais em `pilha_criar`, `fila_criar` e `player_criar` (incluindo a fila na M09). Em `player_proximo`, consultamos `fila_frente` antes de retirar, preservando a fila se `player_reproduzir` falhar. A falha não foi forçada na prática; para simular em teste, basta trocar temporariamente `malloc` por uma função de teste que devolva `NULL`.
 
 ## Memória
 - **Ambiente e compilação:** Windows com GCC (MSYS2 UCRT64), compilando tudo com `-std=c11 -Wall -Wextra -Wpedantic -g -Iinclude` sem nenhum aviso.
@@ -21,7 +21,7 @@
   - `musica`: `musica_criar` aloca 1 `t_musica`; `musica_destruir` dá `free`.
   - `lse`: `lse_criar` aloca `t_lse` (`inicio`, `fim`, `tamanho`); inserções alocam 1 `t_elem`; remoções liberam só o nó e devolvem a carga; `lse_destruir` libera todos os nós (chamando callback se não for `NULL`) e a `t_lse`.
   - `pilha` e `fila`: alocam a struct + `t_lse` (liberando a struct se `lse_criar` falhar); destruir chama `lse_destruir` e dá `free` na struct.
-  - `player`: aloca `t_player` + 2 `t_pilha` (desfazendo alocações parciais em erro); `player_destruir` destrói as duas pilhas com callback `NULL` e libera `t_player`, sem liberar músicas.
+  - `player`: aloca `t_player` + 2 `t_pilha` + 1 `t_fila` (desfazendo alocações parciais em erro); `player_destruir` destrói as duas pilhas e a fila com callback `NULL` e libera `t_player`, sem liberar músicas.
 - **Observação:** como não temos Valgrind nativo no Windows, conferimos manualmente cada `malloc` e `free` e compilamos com todos os avisos ligados.
 
 ## M02 — Resultados (`lse` — contrato de lista vazia)
@@ -107,3 +107,14 @@ Comandos executados (Windows/MSYS2): `mingw32-make -n test_missoes` (confirmando
 | T57 | M01–M07 | regressão | `test_musica`, `test_lse`, `test_pilha`, `test_player`, `test_m02` a `test_m07` | todos passam sem avisos após alteração de `src/lse.c` | igual | ok |
 
 Comandos executados (Windows/MSYS2): `mingw32-make -n test_missoes` (confirmando descoberta automática de `test_m02` a `test_m08`) e compilação/execução com `gcc -std=c11 -Wall -Wextra -Wpedantic -g -Iinclude` de `test_m08`, `test_fila` e toda a regressão M01–M07 sem avisos.
+
+## M09 — Resultados (`player` + `fila`)
+| ID | Missão | Função/contrato | Cenário | Esperado | Obtido | Status |
+|---|---|---|---|---|---|---|
+| T58 | M09 | compilação inicial | `test_m09.c` antes das novas declarações | erro de declaração implícita | confirmado | ok |
+| T59 | M09 | `integracao` (`test_m09.c`) | fila vazia, enfileirar B/C, `proximo`, `anterior`/`avancar` sem consumir fila, `proximo` limpando avanço | todas as transições corretas e músicas intactas | igual | ok |
+| T60 | M09 | `limites` (`test_m09.c`) | `NULL`, duplicatas `(A, A)`, primeira reprodução pela fila, repetir atual consumindo fila, duas instâncias independentes | retorno `0`/`NULL` seguro, duplicatas e isolamento corretos | `M09: testes aprovados.` | ok |
+| T61 | M09 | `tests/test_miniplayer.c` (demo) | biblioteca (`t_lse`) dona das músicas + `player` com pilhas e fila rodando a simulação completa | reprodução simulada correta e destruição segura (`player` antes da biblioteca) | `test_miniplayer: OK` | ok |
+| T62 | M01–M08 | regressão | `test_musica`, `test_lse`, `test_pilha`, `test_fila`, `test_player`, `test_m02` a `test_m08` | todos passam sem avisos | igual | ok |
+
+Comandos executados (Windows/MSYS2): `mingw32-make -n test_missoes` (incluindo `test_m07` com `src/fila.c` e `test_m09`) e compilação/execução com `gcc -std=c11 -Wall -Wextra -Wpedantic -g -Iinclude` de todos os testes sem avisos.
