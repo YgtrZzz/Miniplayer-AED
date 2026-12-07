@@ -23,7 +23,8 @@
   - `pilha` e `fila`: alocam a struct + `t_lse` (liberando a struct se `lse_criar` falhar); destruir chama `lse_destruir` e dá `free` na struct.
   - `player`: aloca `t_player` + 2 `t_pilha` + 1 `t_fila` (desfazendo alocações parciais em erro); `player_destruir` destrói as duas pilhas e a fila com callback `NULL` e libera `t_player`, sem liberar músicas.
   - `persistencia`: `biblioteca_salvar` não aloca músicas e fecha o `FILE *`; `biblioteca_carregar` aloca nova `t_lse` e `t_musica`, liberando a música pendente, fechando `FILE *` e chamando `lse_destruir(lista, musica_destruir)` em qualquer erro.
-- **Observação:** como não temos Valgrind nativo no Windows, conferimos manualmente cada `malloc` e `free` e compilamos com todos os avisos ligados.
+  - `miniplayer`: cria `biblioteca` e `player` na inicialização; em falha ao inserir música cadastrada chama `musica_destruir`; ao carregar novo arquivo só destrói `player` e `biblioteca` antigos depois que `nova_bib` e `novo_player` foram criados; ao sair (`0` ou `EOF`), chama `player_destruir` antes de `lse_destruir(biblioteca, musica_destruir)`.
+- **Observação:** no ambiente local (Windows com MSYS2 UCRT64 GCC 16.1.0), não há Valgrind nativo e a tentativa de compilar com `-fsanitize=address,undefined` (`make test_m11_san`) falhou na ligação (`cannot find -lasan` / `cannot find -lubsan`), pois o MinGW-w64 não inclui essas bibliotecas. Por isso, revisamos manualmente todos os `malloc`/`free`, mantivemos todos os avisos ligados e deixamos o alvo `test_m11_san` pronto para execução em Linux.
 
 ## M02 — Resultados (`lse` — contrato de lista vazia)
 | ID | Missão | Função/contrato | Cenário | Esperado | Obtido | Status |
@@ -132,3 +133,35 @@ Comandos executados (Windows/MSYS2): `mingw32-make -n test_missoes` (incluindo `
 | T69 | M01–M09 | regressão | `test_musica`, `test_lse`, `test_pilha`, `test_fila`, `test_player`, `test_miniplayer`, `test_m02` a `test_m09` | todos passam sem avisos | igual | ok |
 
 Comandos executados (Windows/MSYS2): `mingw32-make -n test_missoes` (confirmando `test_m02` a `test_m10`), compilação e execução com `gcc -std=c11 -Wall -Wextra -Wpedantic -g -Iinclude` de `test_m10`, `test_persistencia` (incluindo as duas execuções `salvar` e `carregar`) e regressão completa sem avisos.
+
+## M11 — Evidências finais
+Dupla: Ygor Gutierrz e André Silveira | Commit: `main` (M11) | Ambiente: Windows 11, MSYS2 UCRT64 GCC 16.1.0, `mingw32-make`
+
+| Caso/comando | Esperado | Obtido | Status | Evidência |
+|---|---|---|---|---|
+| `make test` | aprovação | 7 testes aprovados (`test_musica`, `test_lse`, `test_pilha`, `test_fila`, `test_player`, `test_miniplayer`, `test_persistencia`) | ok | compilados com `-std=c11 -Wall -Wextra -Wpedantic -g -Iinclude` sem avisos; todos imprimiram `OK` |
+| `make test_missoes` | aprovação | 10 testes incrementais (`test_m02` a `test_m11`) aprovados | ok | `mingw32-make -n test_missoes` e execução de `test_m02`..`test_m11` sem avisos |
+| `make test_m11` | aprovação | `M11: integracao aprovada` | ok | fluxo A/B/C, salvar, destruir, recarregar, conferir ordem e destruir `player` antes da biblioteca |
+| `make test_m11_san` | sem diagnósticos | erro de ligação no Windows MSYS2 (`cannot find -lasan` e `cannot find -lubsan`) | pendente (Linux) | compilação tentada com `-fsanitize=address,undefined` e `-fsanitize=undefined`; sem `libasan`/`libubsan`, Clang ou WSL na máquina local |
+| duas execuções | biblioteca recuperada | Execução 1 salvou A, B e C em arquivo M10 e encerrou (`exit=0`); Execução 2 carregou as 3 músicas na mesma ordem com sessão nova vazia (`exit=0`) | ok | `build/miniplayer` executado em dois processos separados cobrindo o fluxo A/B/C completo pelo menu |
+| arquivo inválido | sessão preservada | ao carregar arquivo com duração negativa (`-1`), exibiu erro e manteve biblioteca (3 músicas), atual (`A`) e próxima (`B`) intactas | ok | verificado no menu da Execução 2 e no teste automatizado `tests/test_miniplayer.c` |
+| teste próprio | arquivo inválido preserva sessão ativa (`atual`, histórico, avanço e fila) e recarga com IDs duplicados preserva ordem e encontra 1ª ocorrência | aprovado (`test_miniplayer: OK`) | ok | função `teste_m11_casos_limite` em `tests/test_miniplayer.c` (sem avisos) |
+
+### Defeitos e correções
+- Atualizamos o alvo `$(APP)` no `Makefile` para ligar todos os módulos da aplicação (`main.c`, `miniplayer.c`, `player.c`, `pilha.c`, `fila.c`, `lse.c`, `musica.c`, `persistencia.c`) e `test_miniplayer` para incluir `src/persistencia.c`.
+- Ao automatizar a execução em dois processos no PowerShell, o pipe inseriu BOM UTF-8 na primeira linha da entrada; corrigimos o comando de teste usando redirecionamento de arquivo (`< entrada.txt`), confirmando o funcionamento normal de todas as opções do menu.
+- Não encontramos falhas nos TADs das M01–M10 durante a integração.
+
+### Limitações e pendências
+- **Sanitizadores no ambiente local:** `make test_m11_san` não pôde ser executado no Windows MSYS2 UCRT64 por ausência de `libasan` e `libubsan` (nem há WSL/Valgrind instalados). O alvo `missoes/M11/Makefile.incremental` está intacto e pendente de execução em Linux no laboratório antes da apresentação M12.
+- **Exclusão de músicas:** não implementada no menu (opcional na M11), evitando referências pendentes no `player`.
+- **IDs duplicados:** listagem e busca exibem todas as ocorrências com sua posição na lista, mas reproduzir/enfileirar por ID usam a primeira ocorrência retornada por `lse_buscar`.
+- **Callback de `biblioteca_salvar`:** usa contexto `static` privado por causa da assinatura fixa de `lse_percorrer`, sendo uma solução sequencial (não reentrante).
+
+### Roteiro de demonstração M12
+1. **Compilação e testes (2 min):** rodar `make`, `make test`, `make test_missoes` e `make test_m11_san` (no Linux do laboratório), mostrando compilação limpa sem avisos.
+2. **Execução 1 no menu (`./build/miniplayer`, 3 min):** cadastrar A, B e C, listar, localizar por ID, executar o fluxo obrigatório (`reproduzir A` → `enfileirar B, C` → `próximo` → `anterior` → conferir próxima `C` → `avançar` → `anterior` → `próximo` → `avançar` falha e fila vazia), testar uma opção inválida, salvar a biblioteca e sair (`0`).
+3. **Execução 2 e recuperação (2 min):** abrir `./build/miniplayer` novamente, carregar o arquivo salvo, conferir que ordem/campos voltaram iguais com sessão vazia, reproduzir A, enfileirar B, tentar carregar um arquivo inválido e mostrar que biblioteca, atual e fila permanecem intactas.
+4. **Decisões técnicas — fala da dupla (3 min):**
+   - **Ygor Gutierrz:** explicar a propriedade de memória e encapsulamento (biblioteca dona das músicas, `player` emprestando referências, destruição de `player` antes da biblioteca, troca segura ao carregar e composição de `pilha`/`fila` sobre `lse` sem expor `t_elem`).
+   - **André Silveira:** explicar a otimização O(1) de `lse_inserir_fim` com ponteiro `fim` privado (M08), o comportamento de `proximo` vs. `avancar` (M09) e o formato textual/validação da persistência sem salvar ponteiros (M10).

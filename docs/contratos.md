@@ -328,3 +328,20 @@ Na M09, `player_criar` passa a criar também a `t_fila` interna (liberando `avan
 - **Complexidade:** tempo O(n), espaço auxiliar O(1) (mais O(n) da lista retornada).
 - **Invariantes preservadas:** lista retornada válida e independente; nenhuma biblioteca anterior é alterada.
 - **Testes associados:** `missoes/M10/test_m10.c`, `tests/test_persistencia.c`.
+
+## M11 — Contratos da aplicação (`miniplayer`)
+### `void miniplayer_exibir_apresentacao(void)`
+- **Pré-condições:** nenhuma.
+- **Pós-condições:** imprime o cabeçalho inicial da aplicação na saída padrão.
+- **Retorno:** nenhum (`void`).
+- **Memória:** não aloca nem libera memória.
+- **Invariantes preservadas:** todas.
+- **Testes associados:** execução manual/scriptada de `build/miniplayer`.
+
+### `int miniplayer_executar(void)`
+- **Pré-condições:** `stdin` e `stdout` disponíveis.
+- **Pós-condições:** cria uma biblioteca (`t_lse`) e um `t_player` vazios, executa o menu textual tratando entradas inválidas, estruturas vazias e falhas de arquivo sem encerrar abruptamente, realiza troca segura ao carregar nova biblioteca (preservando a sessão atual em caso de erro) e, ao sair (`0` ou `EOF`), destrói o `player` antes de destruir a `biblioteca` com `musica_destruir`.
+- **Retorno:** `0` ao encerrar normalmente; `1` se falhar a alocação inicial da biblioteca ou do player.
+- **Memória:** aloca e libera `t_player`, `t_lse` e todas as `t_musica` da sessão; em falha ao inserir música cadastrada, libera a música imediatamente.
+- **Invariantes preservadas:** nenhuma referência pendente (sem exclusão de músicas na aplicação e `player_destruir` sempre antes de `lse_destruir`); sessão preservada em falha de carga; busca por ID retorna a primeira ocorrência.
+- **Testes associados:** duas execuções de `build/miniplayer`, `missoes/M11/test_m11.c`, `tests/test_miniplayer.c`.

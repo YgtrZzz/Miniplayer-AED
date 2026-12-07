@@ -6,8 +6,10 @@ APP = $(BUILD)/miniplayer
 all: $(APP)
 $(BUILD):
 	mkdir -p $(BUILD)
-$(APP): src/main.c src/miniplayer.c include/miniplayer.h | $(BUILD)
-	$(CC) $(CFLAGS) src/main.c src/miniplayer.c -o $@
+APP_SRC = src/main.c src/miniplayer.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c src/persistencia.c
+APP_HDR = include/miniplayer.h include/player.h include/pilha.h include/fila.h include/lse.h include/musica.h include/persistencia.h
+$(APP): $(APP_SRC) $(APP_HDR) | $(BUILD)
+	$(CC) $(CFLAGS) $(APP_SRC) -o $@
 $(BUILD)/test_musica: tests/test_musica.c src/musica.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
 $(BUILD)/test_lse: tests/test_lse.c src/lse.c | $(BUILD)
@@ -18,7 +20,7 @@ $(BUILD)/test_fila: tests/test_fila.c src/fila.c src/lse.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
 $(BUILD)/test_player: tests/test_player.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
-$(BUILD)/test_miniplayer: tests/test_miniplayer.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c | $(BUILD)
+$(BUILD)/test_miniplayer: tests/test_miniplayer.c src/persistencia.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
 $(BUILD)/test_persistencia: tests/test_persistencia.c src/persistencia.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
